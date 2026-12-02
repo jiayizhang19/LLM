@@ -1,6 +1,6 @@
 ## Run Model Locally with Ollama and Time It
 commands: 
-```
+```shell
 ollama run ollama run qwen3:4b --verbose
 ollama show qwen3:4b  # check model details such as quantization and etc.
 curl http://localhost:11434  ## check ollama server in the background
@@ -26,14 +26,25 @@ The work per token is small, so the GPU spends its time waiting for data to arri
 
 ## Run Model in llama.cpp
 ### Install build tools and build llama.cpp
-```
+```shell
 nvcc --version # check cuda compiler version
-sudo apt install build-essential cmake git libcurl4-openssl-dev
+sudo apt install build-essential cmake git libcurl4-openssl-dev g++-12
 git clone https://github.com/ggml-org/llama.cpp
 cd llama.cpp
 cmake -B build -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=89  #-DCMAKE_CUDA_ARCHITECTURES=89 tells to compile only for the GPU's architecture, which makes the build much shorter
 cmake --build build --config Release -j
 ```
+### Download Hugging Face Model and Run llama Bench
+```shell
+# In the project virtual environment, run below commands
+pip install -U huggingface_hub
+hf download Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf --local-dir ~/models
+
+# Back to the llama.cpp/, run
+./build/bin/llama-bench -m ~/models/Qwen3-4B-Q4_K_M.gguf -p 512 -n 128 -ngl 99 # -ngl 99 puts all layers on the GPU, without it, llama.cpp would run on the CPU only. In the returned messages, pp512 is prefill speed of a 512-token prompt, and tg128 is generation speed of 128 tokens.
+```
+
+
 ## Write Test Set and Score the Model Automatically
 
 ## Compare Q8 and Q4 Versions on Speed and Accuracy
