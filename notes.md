@@ -1,4 +1,4 @@
-## Run Model Locally with Ollama and Time It
+## STEP 1 & 2: Run Model Locally with Ollama and Time It
 commands: 
 ```shell
 ollama run ollama run qwen3:4b --verbose
@@ -24,7 +24,7 @@ or each new token, the GPU must read from memory:
 2. The entire KV cache so far.
 The work per token is small, so the GPU spends its time waiting for data to arrive from memory. **Generation is memory-bandwidth-bound, not compute-bound.**
 
-## Run Model in llama.cpp
+## STEP 3: Run Model in llama.cpp
 ### Install build tools and build llama.cpp
 ```shell
 nvcc --version # check cuda compiler version
@@ -40,8 +40,11 @@ cmake --build build --config Release -j
 pip install -U huggingface_hub
 hf download Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf --local-dir ~/models
 
-# Back to the llama.cpp/, run
+# Option 1: Back to the llama.cpp/, use llama-bench to benchmark model performance
 ./build/bin/llama-bench -m ~/models/Qwen3-4B-Q4_K_M.gguf -p 512 -n 128 -ngl 99 # -ngl 99 puts all layers on the GPU, without it, llama.cpp would run on the CPU only. In the returned messages, pp512 is prefill speed of a 512-token prompt, and tg128 is generation speed of 128 tokens.
+# Option 2: Build llama server and benchmark it in a same way as STEP 2 does, as the script in STEP3 shows.
+./build/bin/llama-server -m ~/models/Qwen3-4B-Q4_K_M.gguf -ngl 99 -c 16384 --port 8080
+
 ```
 
 
