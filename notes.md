@@ -1,7 +1,7 @@
-## STEP 1 & 2: Run Model Locally with Ollama and Time It
+## STEP 1: Run Model Locally with Ollama and Time It
 commands: 
 ```shell
-ollama run ollama run qwen3:4b --verbose
+ollama run qwen3:4b --verbose
 ollama show qwen3:4b  # check model details such as quantization and etc.
 curl http://localhost:11434  ## check ollama server in the background
 ```
@@ -24,7 +24,7 @@ or each new token, the GPU must read from memory:
 2. The entire KV cache so far.
 The work per token is small, so the GPU spends its time waiting for data to arrive from memory. **Generation is memory-bandwidth-bound, not compute-bound.**
 
-## STEP 3: Run Model in llama.cpp
+## STEP 2: Run Model in llama.cpp
 ### Install build tools and build llama.cpp
 ```shell
 nvcc --version # check cuda compiler version
@@ -42,13 +42,33 @@ hf download Qwen/Qwen3-4B-GGUF Qwen3-4B-Q4_K_M.gguf --local-dir ~/models
 
 # Option 1: Back to the llama.cpp/, use llama-bench to benchmark model performance
 ./build/bin/llama-bench -m ~/models/Qwen3-4B-Q4_K_M.gguf -p 512 -n 128 -ngl 99 # -ngl 99 puts all layers on the GPU, without it, llama.cpp would run on the CPU only. In the returned messages, pp512 is prefill speed of a 512-token prompt, and tg128 is generation speed of 128 tokens.
-# Option 2: Build llama server and benchmark it in a same way as STEP 2 does, as the script in STEP3 shows.
-./build/bin/llama-server -m ~/models/Qwen3-4B-Q4_K_M.gguf -ngl 99 -c 16384 --port 8080
+# Option 2: Build llama server and benchmark it in a same way as STEP 2 does, as the script in STEP2 shows.
+# -fa flash attention, attention compares every token with every earlier token, which computes a big table of scores (tokenxtoken) and write it to VRAM, then read it back to apply softmax and write the result to VRAM again, finally read that back to mix the values. Flash attention computers the same result in small tiles that fit in the GPU's fast on-chip memory, and it never erites the full table to VRAM. The outputs are the same as with the standard method, what changes is the memory traffic.
+# -ub
+./build/bin/llama-server -m ~/models/Qwen3-4B-Q4_K_M.gguf -ngl 99 -c 16384 --port 8080 -fa on
 
 ```
 
+## Step3: Write Test Set and Score the Model Automatically
+For each of the wrong answers, decide which kind of failure it was:
+- Model error: the model reasoned wrongly or didn't know
+- Scorer error: the answer was right but the parser rejected it (eval.py)
+- Question error: the wording or answer key was ambiguous or wrong (seed_questions.jsonl)
+### AI Model Test
+Every model test answers a question in five parts:
+- What question am i asking? (e.g. Does Q4 lose accuracy compared with Q8?)
+- What do I measure? (the metrics, success criteria)
+- Compared with what? (the baseline)
+- What am I changing? (the variable)
+- What am I holding fixed? (everything else)  
 
-## Write Test Set and Score the Model Automatically
+And in six dimensions:
+- **Functional**. Does it laod, serve and respond correctly? Key metrics: Server starts, API returns the right format, no crashes.
+- **Quality**. Is it right? Key metrics: Accuracy, exact match, pass rate, format validity.
+- **Speed**. How fast? Key metrics: Time to first token (prefill), time per question.
+- **Resources**. What does it need? Key metrics: VRAM, RAM, power.
+- **Reliability**. Can user trust it to behave the same? Key metrics: Consistency across repeats, sensitivity to wording, robustness to long inputs, failure modes (truncation, loops).
+- **Safety and calibration**. Does it know when it's unsure and avoid harmful output? Key metrics: refusal behaviour, confidence versus conrrectness.
 
 ## Compare Q8 and Q4 Versions on Speed and Accuracy
 

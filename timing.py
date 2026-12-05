@@ -13,7 +13,7 @@ print(f"generated {r['eval_count']} tokens at {tps:.1f} tokens/s in {r['eval_dur
 print(f"prompt: {r['prompt_eval_count']} tokens, load time: {r['load_duration']/1e9:.2f}s")
 # print(r["response"])
 
-## STEP 2: Controlled version test that fixes the output length to investigate which of them (time to first token / prefill time or generation time) changes with a fixed prompt length.
+## STEP 1.1: Controlled version test that fixes the output length to investigate which of them (time to first token / prefill time or generation time) changes with a fixed prompt length.
     ## num_predict is the number of tokens to generate, temperature=0 means deterministic output, num_ctx is the context window size 
         ## A caveat: if the prompt is longer than num_ctx, for example n=200 in this case, it will be truncated to the last num_ctx tokens, meaning the prefill and generation times will be affected.
 import requests, uuid
@@ -40,7 +40,8 @@ for n in (40, 100, 150, 200):
 
 
 
-# STEP 3: Run llama.cpp as a server and test it with the same prompt and options, to compare the performance between STEP2 and STEP3.
+
+# STEP 2: Run llama.cpp as a server and test it with the same prompt and options, to compare the performance between STEP2 and STEP3.
 # The llama.cpp server needs to be started with the following command: 
 # ./build/bin/llama-server -m ~/jiayi-project/models/Qwen3-4B-Q4_K_M.gguf -ngl 99 -c 16384 --port 8080
 
@@ -61,7 +62,7 @@ run(1)  # warm-up, discard
 for n in (40, 100, 150, 200):
     run(n)
 
-## STEP 3.1: Make the benchmark trustworthy with 5 repeated calls for each case and saves the median to a csv
+## STEP 2.1: Make the benchmark trustworthy with 5 repeated calls for each case and saves the median to a csv
 import requests, uuid, statistics, csv
 
 BASE = "Large language models read text as tokens and predict the next one. " * 5
